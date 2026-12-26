@@ -1,93 +1,44 @@
-[![GitHub stars](https://img.shields.io/github/stars/romasku/tuya-zigbee-switch.svg?style=flat&label=Stars&color=yellow)](https://github.com/romasku/tuya-zigbee-switch/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/romasku/tuya-zigbee-switch.svg?label=Issues)](https://github.com/romasku/tuya-zigbee-switch/issues)
-[![StandWithUkraine](https://raw.githubusercontent.com/vshymanskyy/StandWithUkraine/main/badges/StandWithUkraine.svg)](https://github.com/vshymanskyy/StandWithUkraine/blob/main/docs/README.md)
-[![Discord](https://img.shields.io/discord/1405486711412359278.svg?logo=discord&logoColor=white&label=Chat&color=blue)](https://discord.gg/4HAg2Fr565)
+# RanuOS Switch
 
-# 🔓 Custom firmware for Tuya Zigbee switches
+Custom **Zigbee Router / EndDevice** firmware for Tuya Telink (`TLSR8258`) switches under the **RanuOS** ecosystem, built automatically with **GitHub Actions** and updated wirelessly via **Zigbee2MQTT OTA**.
 
-Feature-rich custom firmware for Telink/Silabs Zigbee switches, modules, sockets
+## Supported Devices
+| Board | Model Stok | Manufacturer Stok | Brand RanuOS | Mode |
+| :--- | :--- | :--- | :--- | :--- |
+| `RANUOS_SW2_TS0012` | `TS0012` | `_TZ3000_zmlunnhy` | `RanuOS` / `RanuOS-SW2` | Router & EndDevice |
 
-- Already **160+** [supported_devices.md](./docs/supported_devices.md)
-- Port new devices: [contribute/porting.md](./docs/contribute/porting.md)
+## Build Firmware (GitHub Actions)
+Jalankan workflow **Build RanuOS Switch Firmware** (`.github/workflows/build.yml`) dari tab **Actions** di GitHub. Workflow hanya mengunduh toolchain **Telink** dan mem-build target yang terdaftar di `device_db.yaml`.
 
-## 🤔 Why?
+## Konfigurasi Zigbee2MQTT (`v2.x`)
 
-The main driver for this project was a **frustrating bug in the factory firmware:**
+### 1. External Converters
+Di folder `data/` Zigbee2MQTT (selevel dengan `configuration.yaml`):
+```bash
+mkdir -p external_converters
+curl -L -o external_converters/tuya_with_ota.js \
+  https://raw.githubusercontent.com/wisnu-w/ranuos-switch/refs/heads/main/zigbee2mqtt/converters/tuya_with_ota.js
+curl -L -o external_converters/switch_custom.js \
+  https://raw.githubusercontent.com/wisnu-w/ranuos-switch/refs/heads/main/zigbee2mqtt/converters/switch_custom.js
+```
 
-> When you pressed one button, the device shortly ignored input from the others.  
-> As a result, simultaneously **pressing two buttons toggled a single relay.**
+### 2. Custom OTA Index (`configuration.yaml`)
+```yaml
+ota:
+  zigbee_ota_override_index_location: >-
+    https://raw.githubusercontent.com/wisnu-w/ranuos-switch/refs/heads/main/zigbee2mqtt/ota/index_router.json
+  default_maximum_data_size: 50
+  image_block_response_delay: 250
+```
 
-Users also consider this _the missing piece of a reliable smart home,_ because it allows **using a light switch as a Zigbee remote**.
+Aktifkan **External JS** di UI Zigbee2MQTT (`Settings` → `Main` / `Advanced`), lalu restart Zigbee2MQTT.
 
-> Most cheap switches on the market don't allow **binding to other devices** out-of-the-box.
+## Langkah OTA (Stok Tuya → RanuOS Router)
+1. Pastikan kabel netral (`N`) terpasang stabil (atau beban bohlam non-smart `> 8W` jika L-only).
+2. Di tab **OTA** Zigbee2MQTT, klik **Check for new updates** → **Update**.
+3. Jangan matikan listrik/MCB selama proses update.
+4. Setelah selesai (LED berkedip), aktifkan **Permit join (All)** → klik **Interview (`i`)** → **Reconfigure**.
+5. Verifikasi `Type` berubah menjadi **`Router`** dan Model **`RanuOS-SW2`**.
 
-## ✨ Features
-
-### Already implemented
-- **Super fast reaction time** (choose action moment: press / release)
-- **Detached mode** (unlink switch and relay)
-- **Outgoing binds**  (remotely control Zigbee lights - state & brightness)
-- Supports **all button types**: toggle, momentary NO, momentary NC
-- Configurable **Long press** for push-switches (action & duration)
-- Custom **switch action modes** (sync: switch position - relay state - bound devices)
-- Both **Router** & **EndDevice** modes for no-Neutral devices
-- **Power-on behavior** (on, off, previous, toggle)
-- **Wireless flashing and updating** (OTA from original fw, further OTA updates)
-- Multiple **reset options** (configurable multi-press count, on-board button)
-- **Wireless switches** (battery-powered remotes)
-- **Curtain modules**
-
-### Work in progress
-- FW-level multi-press (double or triple click) - [progress](https://github.com/romasku/tuya-zigbee-switch/pull/380)
-- Countdown timers (on_with_timed_off)
-- Inching (pulse relay output)
-- Scenes (send and receive)
-- Power monitoring - [progress](https://github.com/romasku/tuya-zigbee-switch/pull/314)
-- Touchlink
-- Integrate converters with Z2M
-- Integrate updates with Z2M
-
-## 📲 Installation
-
-If your device is already on [**supported_devices.md**](./docs/supported_devices.md), the firmware can be **installed**:
-
-- wirelessly on Z2M / ZHA (only Telink devices): [updating.md](./docs/updating.md)
-- by wire: [flashing/](./docs/flashing/)
-
-Otherwise, check [contribute/porting.md](./docs/contribute/porting.md).
-
-## 📑 Documentation
-
-**Information and diagrams are available in [docs/](./docs/)**
-
-Some quick links:
-- ❓ [**faq.md**](./docs/faq.md) ⬅ *Troubleshoot*
-- 🚨 ️[known_issues.md](./docs/known_issues.md)
-- 📝 [changelog_fw.md](./docs/changelog_fw.md)
-- 🛠️ [contribute/](./docs/contribute/)
-- ⚙️ [usage/](./docs/usage/)
-  - [endpoints.md](./docs/usage/endpoints.md) 
-  - [change_device_type.md](./docs/usage/change_device_type.md)
-
-## 💬 Chat
-
-Discuss, troubleshoot and follow the updates on Discord 🙂
-
-[![Discord](https://discord.com/api/guilds/1405486711412359278/widget.png?style=banner3)](https://discord.gg/4HAg2Fr565)
-
-## 🙏 Acknowledgements
-
-- [doctor64/tuyaZigbee](https://github.com/doctor64/tuyaZigbee)  
-  ⤷ fw for other Tuya Zigbee devices (helpful examples)
-- [medium.com/@omaslyuchenko](https://medium.com/@omaslyuchenko)  
-  ⤷ **Hello Zigbee World** series (very useful Zigbee programming guides)
-
-## ⭐ Star History
-
-<a href="https://www.star-history.com/#romasku/tuya-zigbee-switch&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=romasku/tuya-zigbee-switch&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=romasku/tuya-zigbee-switch&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=romasku/tuya-zigbee-switch&type=Date" />
- </picture>
-</a>
+## Kredit Upstream
+Berbasis [romasku/tuya-zigbee-switch](https://github.com/romasku/tuya-zigbee-switch).
