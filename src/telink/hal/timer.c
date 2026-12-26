@@ -15,9 +15,15 @@ uint32_t hal_millis() {
 
     last_ticks = now_ticks;
 
-    uint64_t sum = (uint64_t)rem_ticks + (uint64_t)elapsed;
-    total_ms += (uint32_t)(sum / CLOCK_16M_SYS_TIMER_CLK_1MS);
-    rem_ticks = (uint32_t)(sum % CLOCK_16M_SYS_TIMER_CLK_1MS);
+    uint32_t ms = elapsed / CLOCK_16M_SYS_TIMER_CLK_1MS;
+    uint32_t rm = elapsed % CLOCK_16M_SYS_TIMER_CLK_1MS;
+
+    rem_ticks += rm;
+    if (rem_ticks >= CLOCK_16M_SYS_TIMER_CLK_1MS) {
+        rem_ticks -= CLOCK_16M_SYS_TIMER_CLK_1MS;
+        ms++;
+    }
+    total_ms += ms;
     irq_restore(irq_state);
 
     return total_ms;
