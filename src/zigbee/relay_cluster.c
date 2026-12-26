@@ -4,6 +4,8 @@
 #include "device_config/nvm_items.h"
 #include "hal/nvm.h"
 #include "hal/printf_selector.h"
+#include "hal/tasks.h"
+#include <string.h>
 
 hal_zigbee_cmd_result_t relay_cluster_callback(zigbee_relay_cluster *cluster,
                                                uint8_t command_id,
@@ -52,10 +54,21 @@ void update_relay_clusters() {
     }
 }
 
+static void relay_timed_off_handler(void *arg) {
+    zigbee_relay_cluster *cluster = (zigbee_relay_cluster *)arg;
+
+    if (cluster != NULL) {
+        relay_cluster_off(cluster);
+    }
+}
+
 void relay_cluster_add_to_endpoint(zigbee_relay_cluster *cluster,
                                    hal_zigbee_endpoint *endpoint) {
     relay_cluster_by_endpoint[endpoint->endpoint] = cluster;
     cluster->endpoint = endpoint->endpoint;
+    cluster->timed_off_task.handler = relay_timed_off_handler;
+    cluster->timed_off_task.arg     = cluster;
+    hal_tasks_init(&cluster->timed_off_task);
     relay_cluster_load_attrs_from_nv(cluster);
 
     cluster->relay->callback_param = cluster;
@@ -121,6 +134,28 @@ hal_zigbee_cmd_result_t relay_cluster_callback(zigbee_relay_cluster *cluster,
         relay_cluster_toggle(cluster);
         break;
 
+    case ZCL_CMD_ON_WITH_TIMED_OFF: {
+        if (cmd_payload == NULL || cmd_payload_len < 5) {
+            return HAL_ZIGBEE_MALFORMED_COMMAND;
+        }
+        const uint8_t *p          = (const uint8_t *)cmd_payload;
+        uint8_t        ctrl       = p[0];
+        uint16_t       on_time_ds = (uint16_t)p[1] | ((uint16_t)p[2] << 8);
+        if ((ctrl & 0x01) && !cluster->relay->on) {
+            break;
+        }
+        if (on_time_ds == 0) {
+            relay_cluster_off(cluster);
+        } else if (on_time_ds == 0xFFFF) {
+            relay_cluster_on(cluster);
+        } else {
+            relay_cluster_on(cluster);
+            hal_tasks_schedule(&cluster->timed_off_task,
+                               (uint32_t)on_time_ds * 100);
+        }
+        break;
+    }
+
     default:
         printf("Unknown OnOff command: %d\r\n", command_id);
         return HAL_ZIGBEE_CMD_SKIPPED;
@@ -174,24 +209,35 @@ void sync_indicator_led(zigbee_relay_cluster *cluster) {
         }
     }
 
-    cluster->indicator_state ? led_on(cluster->indicator_led)
-                           : led_off(cluster->indicator_led);
+    if (cluster->indicator_led->blink_times_left != LED_BLINK_FOREVER) {
+        cluster->indicator_state ? led_on(cluster->indicator_led)
+                                 : led_off(cluster->indicator_led);
+    }
 
     hal_zigbee_notify_attribute_changed(cluster->endpoint, ZCL_CLUSTER_ON_OFF,
                                         ZCL_ATTR_ONOFF_INDICATOR_STATE);
 }
 
 void relay_cluster_on(zigbee_relay_cluster *cluster) {
+    if (cluster->timed_off_task.handler != NULL) {
+        hal_tasks_unschedule(&cluster->timed_off_task);
+    }
     relay_on(cluster->relay);
     sync_indicator_led(cluster);
 }
 
 void relay_cluster_off(zigbee_relay_cluster *cluster) {
+    if (cluster->timed_off_task.handler != NULL) {
+        hal_tasks_unschedule(&cluster->timed_off_task);
+    }
     relay_off(cluster->relay);
     sync_indicator_led(cluster);
 }
 
 void relay_cluster_toggle(zigbee_relay_cluster *cluster) {
+    if (cluster->timed_off_task.handler != NULL) {
+        hal_tasks_unschedule(&cluster->timed_off_task);
+    }
     relay_toggle(cluster->relay);
     sync_indicator_led(cluster);
 }
@@ -231,13 +277,20 @@ void relay_cluster_store_attrs_to_nv(zigbee_relay_cluster *cluster) {
     nv_config_buffer.on_off             = cluster->relay->on;
     nv_config_buffer.startup_mode       = cluster->startup_mode;
     nv_config_buffer.indicator_led_mode = cluster->indicator_led_mode;
-    if (cluster->indicator_led != NULL) {
-        nv_config_buffer.indicator_led_on = cluster->indicator_state;
+    nv_config_buffer.indicator_led_on   =
+        cluster->indicator_led != NULL ? cluster->indicator_state : 0;
+
+    if (cluster->nv_valid &&
+        memcmp(cluster->last_nv, &nv_config_buffer, sizeof(nv_config_buffer)) == 0) {
+        return;
     }
 
-    hal_nvm_write(NV_ITEM_RELAY_CLUSTER_DATA(cluster->relay_idx),
-                  sizeof(zigbee_relay_cluster_config),
-                  (uint8_t *)&nv_config_buffer);
+    if (hal_nvm_write(NV_ITEM_RELAY_CLUSTER_DATA(cluster->relay_idx),
+                      sizeof(zigbee_relay_cluster_config),
+                      (uint8_t *)&nv_config_buffer) == HAL_NVM_SUCCESS) {
+        memcpy(cluster->last_nv, &nv_config_buffer, sizeof(nv_config_buffer));
+        cluster->nv_valid = 1;
+    }
 }
 
 void relay_cluster_load_attrs_from_nv(zigbee_relay_cluster *cluster) {
@@ -248,6 +301,8 @@ void relay_cluster_load_attrs_from_nv(zigbee_relay_cluster *cluster) {
     if (st != HAL_NVM_SUCCESS)
         return;
 
+    memcpy(cluster->last_nv, &nv_config_buffer, sizeof(nv_config_buffer));
+    cluster->nv_valid           = 1;
     cluster->startup_mode       = nv_config_buffer.startup_mode;
     cluster->indicator_led_mode = nv_config_buffer.indicator_led_mode;
     cluster->indicator_state    = nv_config_buffer.indicator_led_on;

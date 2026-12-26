@@ -15,7 +15,7 @@ typedef struct {
     const SimpleReplCommand *commands;
     size_t                   command_count;
 
-    void (*poll_cb)(void *poll_user);
+    void                     (*poll_cb)(void *poll_user);
     void *                   poll_user;
 
     volatile sig_atomic_t *  should_exit;

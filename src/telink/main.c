@@ -14,6 +14,7 @@
 #include "app.h"
 #include "hal/gpio.h"
 #include "hal/telink_zigbee_hal.h"
+#include "hal/timer.h"
 #include "hal/zigbee.h"
 
 int real_main(startup_state_e state);
@@ -75,6 +76,7 @@ int real_main(startup_state_e state) {
     drv_wd_start();
 
     while (1) {
+        (void)hal_millis();
         drv_wd_clear();
         ev_main();
         drv_wd_clear();

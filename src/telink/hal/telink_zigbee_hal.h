@@ -10,14 +10,15 @@
 
 // Shared constants
 #define MAX_ENDPOINTS         8
-#define MAX_IN_CLUSTERS       32
-#define MAX_OUT_CLUSTERS      32
+#define MAX_IN_CLUSTERS       40
+#define MAX_OUT_CLUSTERS      40
 #define MAX_ATTRS             128
 #define OTA_QUERY_INTERVAL    15 * 60 // 15 minutes
 
 // Network module functions (implemented in zigbee_network.c)
 void telink_zigbee_hal_network_init(void);
 void telink_zigbee_hal_bdb_init(af_simple_descriptor_t *endpoint_descriptor);
+void telink_zigbee_hal_reset_steering_state(void);
 
 // ZCL module functions (implemented in zigbee_zcl.c)
 void telink_zigbee_hal_zcl_init(hal_zigbee_endpoint *endpoints,

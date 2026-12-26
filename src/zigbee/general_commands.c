@@ -13,6 +13,8 @@ static void zigbee_on_attr_change(uint8_t endpoint, uint16_t cluster_id,
            cluster_id, attribute_id);
     if (cluster_id == ZCL_CLUSTER_BASIC) {
         basic_cluster_callback_attr_write_trampoline(attribute_id);
+    } else if (cluster_id == ZCL_CLUSTER_IDENTIFY) {
+        identify_cluster_callback_attr_write_trampoline(attribute_id);
     } else if (cluster_id == ZCL_CLUSTER_ON_OFF_SWITCH_CONFIG) {
         switch_cluster_callback_attr_write_trampoline(endpoint, attribute_id);
     } else if (cluster_id == ZCL_CLUSTER_COVER_SWITCH_CONFIG) {

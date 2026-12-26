@@ -17,10 +17,10 @@
 /*
  * Board Identification
  */
-#define BOARD_TS0012    0x01 /* 2-gang switch board */
-#define BOARD_TS0001    0x02 /* 1-gang switch board */
-#define BOARD_TS0002    0x03 /* 2-gang switch board (alt) */
-#define BOARD_TS0011    0x04 /* 1-gang switch board (alt) */
+#define BOARD_TS0012    0x01         /* 2-gang switch board */
+#define BOARD_TS0001    0x02         /* 1-gang switch board */
+#define BOARD_TS0002    0x03         /* 2-gang switch board (alt) */
+#define BOARD_TS0011    0x04         /* 1-gang switch board (alt) */
 
 #ifndef BOARD
 #define BOARD           BOARD_TS0012 /* Default board type */
@@ -29,7 +29,7 @@
 /*
  * Firmware Version Information
  */
-#define FIRMWARE_TYPE_PREFIX        0xaa /* Firmware type identifier */
+#define FIRMWARE_TYPE_PREFIX    0xaa       /* Firmware type identifier */
 
 /*
  * OTA Update Configuration
@@ -39,7 +39,7 @@
 #define MANUFACTURER_CODE_TELINK    0x1141 /* Telink manufacturer ID */
 
 #ifndef IMAGE_TYPE
-#define IMAGE_TYPE                  43521 /* OTA image type identifier */
+#define IMAGE_TYPE                  43521  /* OTA image type identifier */
 #endif
 
 /* Combined file version for OTA (32-bit): APP_REL | APP_BUILD | STACK_REL |

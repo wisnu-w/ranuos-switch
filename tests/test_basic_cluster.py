@@ -8,6 +8,7 @@ from tests.conftest import Device, wait_for
 from tests.zcl_consts import (
     ZCL_ATTR_BASIC_APP_VER,
     ZCL_ATTR_BASIC_DATE_CODE,
+    ZCL_ATTR_BASIC_DEV_ENABLED,
     ZCL_ATTR_BASIC_DEVICE_CONFIG,
     ZCL_ATTR_BASIC_HW_VER,
     ZCL_ATTR_BASIC_MFR_NAME,
@@ -18,7 +19,10 @@ from tests.zcl_consts import (
     ZCL_ATTR_BASIC_STATUS_LED_STATE,
     ZCL_ATTR_BASIC_SW_BUILD_ID,
     ZCL_ATTR_BASIC_ZCL_VER,
+    ZCL_ATTR_IDENTIFY_TIME,
     ZCL_CLUSTER_BASIC,
+    ZCL_CLUSTER_IDENTIFY,
+    ZCL_CMD_IDENTIFY,
 )
 
 
@@ -183,3 +187,57 @@ def test_device_config_write_schedules_reset(tmp_path):
             device.read_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_MODEL_ID)
             == "D"
         )
+
+
+def test_child_lock_device_enable_blocks_buttons_and_persists() -> None:
+    cfg = "A;B;SA0u;RB0;MR;"
+    try:
+        with StubProc(device_config=cfg) as proc:
+            dev = Device(proc)
+            assert dev.read_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_DEV_ENABLED) == "1"
+            dev.write_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_DEV_ENABLED, "0")
+
+            # Physical button must NOT toggle relay while child-locked
+            dev.click_button("A0")
+            assert dev.zcl_relay_get(2) == "0"
+
+            # Remote ZCL control must still work
+            dev.zcl_relay_on(2)
+            assert dev.zcl_relay_get(2) == "1"
+            dev.zcl_relay_off(2)
+
+        # Persisted across reboot, and 10x emergency reset still works!
+        with StubProc(device_config=cfg) as proc:
+            dev = Device(proc)
+            assert dev.read_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_DEV_ENABLED) == "0"
+            dev.click_button("A0")
+            assert dev.zcl_relay_get(2) == "0"
+            for _ in range(9):
+                dev.click_button("A0")
+            assert dev.status()["joined"] != "1"
+    finally:
+        with StubProc(device_config=cfg) as proc:
+            dev = Device(proc)
+            dev.write_zigbee_attr(1, ZCL_CLUSTER_BASIC, ZCL_ATTR_BASIC_DEV_ENABLED, "1")
+
+
+def test_identify_cluster_blinks_and_restores_leds() -> None:
+    with StubProc(device_config="A;B;SA0u;RB0;IA1;") as proc:
+        dev = Device(proc)
+        assert not dev.get_gpio("A1", refresh=True)
+
+        # Trigger 2 seconds of Identify
+        dev.call_zigbee_cmd(1, ZCL_CLUSTER_IDENTIFY, ZCL_CMD_IDENTIFY, payload=bytes([2, 0]))
+        assert dev.read_zigbee_attr(1, ZCL_CLUSTER_IDENTIFY, ZCL_ATTR_IDENTIFY_TIME) == "2"
+        assert dev.get_gpio("A1", refresh=True)
+
+        dev.step_time(200)
+        assert not dev.get_gpio("A1", refresh=True)
+        dev.step_time(200)
+        assert dev.get_gpio("A1", refresh=True)
+
+        # Advance past 2s countdown (1s ticks) -> LED returns to steady relay OFF state (0)
+        dev.step_time(1000)
+        dev.step_time(1000)
+        assert dev.read_zigbee_attr(1, ZCL_CLUSTER_IDENTIFY, ZCL_ATTR_IDENTIFY_TIME) == "0"
+        assert not dev.get_gpio("A1", refresh=True)
