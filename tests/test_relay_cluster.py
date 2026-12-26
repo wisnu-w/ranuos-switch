@@ -17,6 +17,7 @@ from tests.zcl_consts import (
     ZCL_CMD_ONOFF_OFF,
     ZCL_CMD_ONOFF_ON,
     ZCL_CMD_ONOFF_TOGGLE,
+    ZCL_CMD_ON_WITH_TIMED_OFF,
     ZCL_ONOFF_INDICATOR_MODE_MANUAL,
     ZCL_ONOFF_INDICATOR_MODE_OPPOSITE,
     ZCL_ONOFF_INDICATOR_MODE_SAME,
@@ -354,3 +355,81 @@ def test_relay_cluster_startup_attr(
 
         assert device.zcl_relay_get(endpoint) == ("1" if after_state else "0")
         assert device.get_gpio("B0") == after_state
+
+
+def test_on_with_timed_off_auto_turns_off(
+    device: Device, relay_button_pairs: list[RelayButtonPair]
+) -> None:
+    ep = relay_button_pairs[0].relay_endpoint
+    pin = relay_button_pairs[0].relay_pin
+    device.zcl_relay_off(ep)
+
+    # AcceptOnlyWhenOn (ctrl=0x01) while OFF must be ignored
+    device.call_zigbee_cmd(
+        ep, ZCL_CLUSTER_ON_OFF, ZCL_CMD_ON_WITH_TIMED_OFF, payload=bytes([0x01, 5, 0, 0, 0])
+    )
+    assert device.zcl_relay_get(ep) == "0"
+    assert not device.get_gpio(pin)
+
+    # Normal timed ON: 15 deciseconds = 1500 ms
+    device.call_zigbee_cmd(
+        ep, ZCL_CLUSTER_ON_OFF, ZCL_CMD_ON_WITH_TIMED_OFF, payload=bytes([0x00, 15, 0, 0, 0])
+    )
+    assert device.zcl_relay_get(ep) == "1"
+    assert device.get_gpio(pin)
+
+    device.step_time(1400)
+    assert device.zcl_relay_get(ep) == "1"
+
+    device.step_time(200)
+    assert device.zcl_relay_get(ep) == "0"
+    assert not device.get_gpio(pin)
+
+
+def test_offline_button_press_preserves_network_blink() -> None:
+    with StubProc(device_config="A;B;SA0u;RB0;IA1;MR;", joined=False) as proc:
+        dev = Device(proc)
+        # Toggle relay offline via button click
+        dev.click_button("A0")
+        assert dev.zcl_relay_get(2) == "1"
+
+        # Shared LED A1 must still blink 500ms ON / 500ms OFF while not joined
+        state = dev.get_gpio("A1", refresh=True)
+        for _ in range(3):
+            dev.step_time(500)
+            assert dev.get_gpio("A1", refresh=True) != state
+            state = not state
+
+
+def test_mr_and_pm_config_tokens() -> None:
+    cfg = "RanuOS;RanuOS-SW2;D30;SA0u;RB3;MR;PM;"
+    try:
+        with StubProc(device_config=cfg) as proc:
+            dev = Device(proc)
+            dev.write_zigbee_attr(
+                2,
+                ZCL_CLUSTER_ON_OFF,
+                ZCL_ATTR_START_UP_ONOFF,
+                ZCL_START_UP_ONOFF_SET_ONOFF_TO_PREVIOUS,
+            )
+            dev.zcl_relay_off(2)
+            # MR must toggle instantly on press (before release!)
+            dev.press_button("A0")
+            assert dev.zcl_relay_get(2) == "1"
+            dev.release_button("A0")
+            assert dev.zcl_relay_get(2) == "1"
+
+        # Reboot and confirm power-loss memory restored ON state
+        with StubProc(device_config=cfg) as proc:
+            dev = Device(proc)
+            assert dev.zcl_relay_get(2) == "1"
+    finally:
+        with StubProc(device_config=cfg) as proc:
+            dev = Device(proc)
+            dev.write_zigbee_attr(
+                2,
+                ZCL_CLUSTER_ON_OFF,
+                ZCL_ATTR_START_UP_ONOFF,
+                ZCL_START_UP_ONOFF_SET_ONOFF_TO_OFF,
+            )
+            dev.zcl_relay_off(2)

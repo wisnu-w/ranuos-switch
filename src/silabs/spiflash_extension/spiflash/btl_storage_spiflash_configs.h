@@ -573,7 +573,7 @@ static const BootloaderStorageImplementationInformation_t numonyx2MInfo = {
     DEVICE_BLOCK_SIZE_64K, // Numonyx does not support smaller sector erase
     DEVICE_SIZE_2M,
     NULL,
-    DEVICE_WORD_SIZE, // word size in bytes
+    DEVICE_WORD_SIZE,      // word size in bytes
     BOOTLOADER_STORAGE_NUMONYX_M25P20
 };
 #endif
@@ -589,7 +589,7 @@ static const BootloaderStorageImplementationInformation_t numonyx4MInfo = {
     DEVICE_BLOCK_SIZE_64K, // Numonyx does not support smaller sector erase
     DEVICE_SIZE_4M,
     NULL,
-    DEVICE_WORD_SIZE, // word size in bytes
+    DEVICE_WORD_SIZE,      // word size in bytes
     BOOTLOADER_STORAGE_NUMONYX_M25P40
 };
 #endif
@@ -605,7 +605,7 @@ static const BootloaderStorageImplementationInformation_t numonyx8MInfo = {
     DEVICE_BLOCK_SIZE_64K, // Numonyx does not support smaller sector erase
     DEVICE_SIZE_8M,
     NULL,
-    DEVICE_WORD_SIZE, // word size in bytes
+    DEVICE_WORD_SIZE,      // word size in bytes
     BOOTLOADER_STORAGE_NUMONYX_M25P80
 };
 #endif
@@ -621,7 +621,7 @@ static const BootloaderStorageImplementationInformation_t numonyx16MInfo = {
     DEVICE_BLOCK_SIZE_64K, // Numonyx does not support smaller sector erase
     DEVICE_SIZE_16M,
     NULL,
-    DEVICE_WORD_SIZE, // word size in bytes
+    DEVICE_WORD_SIZE,      // word size in bytes
     BOOTLOADER_STORAGE_NUMONYX_M25P16
 };
 #endif

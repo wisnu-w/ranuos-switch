@@ -8,6 +8,7 @@
 
 #define ZCL_CLUSTER_BASIC                     0
 #define ZCL_CLUSTER_POWER_CFG                 1
+#define ZCL_CLUSTER_IDENTIFY                  0x0003
 #define ZCL_CLUSTER_ON_OFF                    6
 #define ZCL_CLUSTER_ON_OFF_SWITCH_CONFIG      7
 #define ZCL_CLUSTER_MULTISTATE_INPUT_BASIC    0x0012
@@ -114,6 +115,19 @@
 #define ZCL_ATTR_POLL_CTRL_LONG_POLL_INTERVAL                        0x0001
 #define ZCL_ATTR_POLL_CTRL_SHORT_POLL_INTERVAL                       0x0002
 #define ZCL_ATTR_POLL_CTRL_FAST_POLL_TIMEOUT                         0x0003
+
+// Identify cluster
+#define ZCL_ATTR_IDENTIFY_TIME                                       0x0000
+
+#ifndef ZCL_CMD_IDENTIFY
+#define ZCL_CMD_IDENTIFY                                             0x00
+#endif
+#ifndef ZCL_CMD_IDENTIFY_QUERY
+#define ZCL_CMD_IDENTIFY_QUERY                                       0x01
+#endif
+#ifndef ZCL_CMD_TRIGGER_EFFECT
+#define ZCL_CMD_TRIGGER_EFFECT                                       0x40
+#endif
 
 // OTA cluster
 

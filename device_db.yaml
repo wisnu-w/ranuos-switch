@@ -13,7 +13,7 @@ RANUOS_SW2_TS0012:
   tuya_module: ZT3L
   mcu_family: Telink
   mcu: TLSR8258
-  config_str: RanuOS;RanuOS-SW2;SC3u;RC2D4;IB7;SD2u;RB5C4;ID7;LP10;M;
+  config_str: RanuOS;RanuOS-SW2;D30;SC3u;RC2D4;IB7;SD2u;RB5C4;ID7;LP10;MR;PM;
   alt_config_str: null
   old_manufacturer_names:
   - Zemi-2-gang

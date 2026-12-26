@@ -12,7 +12,7 @@
 
 /* Debug Output Configuration */
 #ifndef UART_PRINTF_MODE
-#define UART_PRINTF_MODE     0 /* UART debug output mode */
+#define UART_PRINTF_MODE     0        /* UART debug output mode */
 /* UART Configuration */
 #endif
 #define DEBUG_BAUDRATE       115200   /* UART baud rate */
@@ -24,13 +24,17 @@
 #endif
 
 /* Power Amplifier */
-#define PA_ENABLE                 0 /* External power amplifier enable */
+#define PA_ENABLE             0        /* External power amplifier enable */
 
 /* System Clock Configuration */
-#define CLOCK_SYS_CLOCK_HZ        24000000 /* System clock frequency (24MHz) */
+#define CLOCK_SYS_CLOCK_HZ    24000000 /* System clock frequency (24MHz) */
 
 /* RF Configuration */
-#define RF_TX_POWER_DEF           RF_POWER_P10p46dBm /* Default TX power */
+#ifdef END_DEVICE
+#define RF_TX_POWER_DEF    RF_POWER_P7p02dBm        /* Balanced TX power for no-neutral stability */
+#else
+#define RF_TX_POWER_DEF    RF_POWER_P10p46dBm       /* Max TX power for mains-neutral router */
+#endif
 
 /* Module Enables */
 #define MODULE_WATCHDOG_ENABLE    1 /* Watchdog module */

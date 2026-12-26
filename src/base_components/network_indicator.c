@@ -9,6 +9,9 @@ void network_indicator_from_manual_state(network_indicator_t *indicator) {
     led_t **led = indicator->leds;
 
     while (*led != NULL && (led - indicator->leds) < 4) {
+        if ((*led)->blink_task.handler != NULL) {
+            hal_tasks_unschedule(&(*led)->blink_task);
+        }
         (*led)->blink_times_left = 0;
         if (indicator->has_dedicated_led) {
             if (indicator->manual_state_when_connected) {

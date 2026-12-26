@@ -8,9 +8,12 @@
 
 #include "telink_size_t_hack.h"
 
+#include "hal/system.h"
+#include "hal/timer.h"
 #include "hal/zigbee.h"
 #include "telink_zigbee_hal.h"
 #include "version_cfg.h"
+#include "zigbee/basic_cluster.h"
 
 // Forward definitions
 void bdb_init_callback(u8 status, u8 joinedNetwork);
@@ -23,7 +26,14 @@ void zdo_leave_confirmation_callback(nlme_leave_cnf_t *pLeaveCnf);
 // Network status tracking
 static hal_network_status_change_callback_t network_status_change_callback =
     NULL;
-static bool steeringInProgress = 0;
+static bool     steeringInProgress     = 0;
+static bool     steeringBackoffActive  = 0;
+static uint32_t steeringBackoffUntilMs = 0;
+
+void telink_zigbee_hal_reset_steering_state(void) {
+    steeringInProgress    = 0;
+    steeringBackoffActive = 0;
+}
 
 // Telink ZDO callbacks
 zdo_appIndCb_t zdo_callbacks = {
@@ -69,9 +79,24 @@ static void notify_about_network_status_change() {
 }
 
 void zdo_leave_indication_callback(nlme_leave_ind_t *pLeaveInd) {
+    if (!zb_isDeviceJoinedNwk()) {
+        steeringInProgress     = 0;
+        steeringBackoffActive  = 1;
+        steeringBackoffUntilMs = hal_millis() + 500;
+        notify_about_network_status_change();
+        if (pLeaveInd != NULL && !pLeaveInd->rejoin) {
+            hal_factory_reset();
+        }
+    }
 }
 
 void zdo_leave_confirmation_callback(nlme_leave_cnf_t *pLeaveCnf) {
+    (void)pLeaveCnf;
+    if (!zb_isDeviceJoinedNwk()) {
+        steeringInProgress     = 0;
+        steeringBackoffActive  = 1;
+        steeringBackoffUntilMs = hal_millis() + 500;
+    }
     notify_about_network_status_change();
 }
 
@@ -103,42 +128,42 @@ void bdb_commissioning_callback(u8 status, void *arg) {
         zb_setPollRate(POLL_RATE);
         printf("Set poll rate to %d\r\n", POLL_RATE);
 #endif
-        steeringInProgress = 0;
+        steeringInProgress    = 0;
+        steeringBackoffActive = 0;
         break;
     case BDB_COMMISSION_STA_IN_PROGRESS:
         break;
-    case BDB_COMMISSION_STA_NOT_AA_CAPABLE:
-        break;
-    case BDB_COMMISSION_STA_NO_NETWORK:
-    case BDB_COMMISSION_STA_TCLK_EX_FAILURE:
-    case BDB_COMMISSION_STA_TARGET_FAILURE: {
-        steeringInProgress = 0;
-    } break;
-    case BDB_COMMISSION_STA_FORMATION_FAILURE:
-        break;
-    case BDB_COMMISSION_STA_NO_IDENTIFY_QUERY_RESPONSE:
-        break;
-    case BDB_COMMISSION_STA_BINDING_TABLE_FULL:
-        break;
-    case BDB_COMMISSION_STA_NOT_PERMITTED:
-        break;
     case BDB_COMMISSION_STA_NO_SCAN_RESPONSE:
     case BDB_COMMISSION_STA_PARENT_LOST:
-        zb_rejoinReqWithBackOff(zb_apsChannelMaskGet(), g_bdbAttrs.scanDuration);
-        break;
     case BDB_COMMISSION_STA_REJOIN_FAILURE:
+        steeringInProgress     = 0;
+        steeringBackoffActive  = 1;
+        steeringBackoffUntilMs = hal_millis() + 2500;
         if (!zb_isDeviceFactoryNew()) {
             zb_rejoinReqWithBackOff(zb_apsChannelMaskGet(), g_bdbAttrs.scanDuration);
         }
         break;
+    case BDB_COMMISSION_STA_NOT_AA_CAPABLE:
+    case BDB_COMMISSION_STA_NO_NETWORK:
+    case BDB_COMMISSION_STA_TCLK_EX_FAILURE:
+    case BDB_COMMISSION_STA_TARGET_FAILURE:
+    case BDB_COMMISSION_STA_FORMATION_FAILURE:
+    case BDB_COMMISSION_STA_NO_IDENTIFY_QUERY_RESPONSE:
+    case BDB_COMMISSION_STA_BINDING_TABLE_FULL:
+    case BDB_COMMISSION_STA_NOT_PERMITTED:
     default:
+        steeringInProgress     = 0;
+        steeringBackoffActive  = 1;
+        steeringBackoffUntilMs = hal_millis() + 2000;
         break;
     }
     notify_about_network_status_change();
 }
 
 void bdb_identify_callback(u8 endpoint, u16 srcAddr, u16 identifyTime) {
-    // Not implemented
+    (void)endpoint;
+    (void)srcAddr;
+    identify_cluster_trigger(identifyTime);
 }
 
 hal_zigbee_network_status_t hal_zigbee_get_network_status(void) {
@@ -168,12 +193,23 @@ void hal_zigbee_leave_network(void) {
 }
 
 void hal_zigbee_start_network_steering(void) {
+    if (steeringBackoffActive) {
+        if ((int32_t)(hal_millis() - steeringBackoffUntilMs) < 0) {
+            return;
+        }
+        steeringBackoffActive = 0;
+    }
     printf("Starting network steering\r\n");
+    g_bdbAttrs.primaryChannelSet   = BDBC_TL_PRIMARY_CHANNEL_SET;
+    g_bdbAttrs.secondaryChannelSet = BDBC_TL_SECONDARY_CHANNEL_SET;
     u8 res = bdb_networkSteerStart();
     if (res == 0) {
         steeringInProgress = 1;
     } else {
         printf("Failed to start network steering, status: %d\r\n", res);
+        steeringInProgress     = 0;
+        steeringBackoffActive  = 1;
+        steeringBackoffUntilMs = hal_millis() + 1000;
     }
 }
 

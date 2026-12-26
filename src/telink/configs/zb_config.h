@@ -8,7 +8,7 @@
  */
 
 /* Stack Profile */
-#define ZB_STACK_PROFILE          2 /* Zigbee PRO stack profile */
+#define ZB_STACK_PROFILE          2    /* Zigbee PRO stack profile */
 
 /* Frame Type Definitions */
 #define ZB_FRAME_TYPE_MASK        0x03 /* Frame type field mask */
@@ -16,8 +16,8 @@
 #define ZB_PROTOCOL_VER_POS       2    /* Protocol version field position */
 
 /* Protocol Versions */
-#define ZB_PROTOCOL_VERSION       2 /* Standard Zigbee protocol version */
-#define ZB_PROTOCOL_VERSION_GP    3 /* Green Power protocol version */
+#define ZB_PROTOCOL_VERSION       2    /* Standard Zigbee protocol version */
+#define ZB_PROTOCOL_VERSION_GP    3    /* Green Power protocol version */
 
 /* MAC Frame Version */
 #define MAC_FRAME_VERSION \
@@ -48,16 +48,16 @@
 
 /* Network Discovery Configuration */
 #define ZDO_NWK_SCAN_ATTEMPTS \
-        5   /* Number of scan attempts before association (1-255) */
+        5                                  /* Number of scan attempts before association (1-255) */
 #define ZDO_NWK_TIME_BTWN_SCANS \
-        100 /* Time between scan attempts in ms (1-65535) */
+        100                                /* Time between scan attempts in ms (1-65535) */
 
 /* Indirect Polling Configuration */
 #define ZDO_NWK_INDIRECT_POLL_RATE    1000 /* 1000ms */
 
 /* Parent Link Configuration */
 #define ZDO_MAX_PARENT_THRESHOLD_RETRY \
-        5 /* Max retry attempts for parent link */
+        5                                  /* Max retry attempts for parent link */
 
 /* Rejoin Configuration */
 #define ZDO_REJOIN_TIMES                5  /* Number of rejoin attempts */
@@ -81,25 +81,25 @@
 /*
  * Polling Rate Configuration
  */
-#define POLL_RATE                POLL_RATE_MS                   /* Normal poll rate (ms) */
+#define POLL_RATE           POLL_RATE_MS                   /* Normal poll rate (ms) */
 #define RESPONSE_POLL_RATE \
-        POLL_RATE_QUARTERSECONDS                                /* 250ms when coordinator has data */
+        POLL_RATE_QUARTERSECONDS                           /* 250ms when coordinator has data */
 #define QUEUE_POLL_RATE \
-        POLL_RATE_QUARTERSECONDS                                /* 250ms when outbound queued */
-#define REJOIN_POLL_RATE         (2 * POLL_RATE_QUARTERSECONDS) /* Rejoin: 500ms */
+        POLL_RATE_QUARTERSECONDS                           /* 250ms when outbound queued */
+#define REJOIN_POLL_RATE    (2 * POLL_RATE_QUARTERSECONDS) /* Rejoin: 500ms */
 
 /*
  * Security Configuration
  */
-#define CCM_KEY_SIZE             16 /* AES-CCM key size (fixed) */
+#define CCM_KEY_SIZE             16                        /* AES-CCM key size (fixed) */
 #define SECUR_N_SECUR_MATERIAL \
-        2                           /* Number of NWK keys to maintain (NLS5 requirement) */
-#define ZB_CCM_M                 4  /* CCM M parameter for security level 5 */
-#define ZB_SECURITY              1  /* Enable Zigbee security */
-#define APS_FRAME_SECURITY          /* Enable APS layer security */
+        2                                                  /* Number of NWK keys to maintain (NLS5 requirement) */
+#define ZB_CCM_M                 4                         /* CCM M parameter for security level 5 */
+#define ZB_SECURITY              1                         /* Enable Zigbee security */
+#define APS_FRAME_SECURITY                                 /* Enable APS layer security */
 
 /* Stack Profile Implementation */
-#define ZB_STACK_PROFILE_2007    /* Enable ZigBee 2007 stack profile */
+#define ZB_STACK_PROFILE_2007                              /* Enable ZigBee 2007 stack profile */
 
 /*
  * Feature Configuration
@@ -109,7 +109,11 @@
 #endif
 
 /* Default RF Configuration */
+#ifdef END_DEVICE
+#define ZB_DEFAULT_TX_POWER_IDX    RF_POWER_INDEX_P7p02dBm
+#else
 #define ZB_DEFAULT_TX_POWER_IDX    RF_POWER_INDEX_P10p46dBm /* Maximum TX power \
                                                              */
+#endif
 
 #endif /* ZB_CONFIG_H */

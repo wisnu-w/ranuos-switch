@@ -1,5 +1,6 @@
 #include "switch_cluster.h"
 #include "base_components/relay.h"
+#include "basic_cluster.h"
 #include "cluster_common.h"
 #include "consts.h"
 #include "device_config/nvm_items.h"
@@ -21,6 +22,7 @@ const uint16_t multistate_num_of_states  = 3;
 #define MULTISTATE_POSITION_ON     3
 #define MULTISTATE_POSITION_OFF    4
 
+extern zigbee_basic_cluster basic_cluster;
 extern zigbee_relay_cluster relay_clusters[];
 extern uint8_t relay_clusters_cnt;
 extern zigbee_switch_cluster switch_clusters[];
@@ -41,6 +43,10 @@ static void sync_switch_indicator_led(zigbee_switch_cluster *cluster) {
 
     if (cluster->relay_mode != ZCL_ONOFF_CONFIGURATION_RELAY_MODE_DETACHED &&
         switch_cluster_has_valid_relay(cluster)) {
+        return;
+    }
+
+    if (cluster->indicator_led->blink_times_left == LED_BLINK_FOREVER) {
         return;
     }
 
@@ -342,6 +348,9 @@ void switch_cluster_level_control(zigbee_switch_cluster *cluster) {
 }
 
 void switch_cluster_on_button_press(zigbee_switch_cluster *cluster) {
+    if (!basic_cluster.deviceEnable) {
+        return;
+    }
     switch_cluster_flash_indicator(cluster);
 
     if (cluster->mode == ZCL_ONOFF_CONFIGURATION_SWITCH_TYPE_TOGGLE) {
@@ -372,6 +381,9 @@ void switch_cluster_on_button_press(zigbee_switch_cluster *cluster) {
 }
 
 void switch_cluster_on_button_release(zigbee_switch_cluster *cluster) {
+    if (!basic_cluster.deviceEnable) {
+        return;
+    }
     if (cluster->mode == ZCL_ONOFF_CONFIGURATION_SWITCH_TYPE_TOGGLE) {
         // Only flash on release for toggles,
         // for momentary flash on press only
@@ -410,6 +422,9 @@ void switch_cluster_on_button_release(zigbee_switch_cluster *cluster) {
 }
 
 void switch_cluster_on_button_long_press(zigbee_switch_cluster *cluster) {
+    if (!basic_cluster.deviceEnable) {
+        return;
+    }
     if (cluster->mode == ZCL_ONOFF_CONFIGURATION_SWITCH_TYPE_TOGGLE) {
         // Toggle does not support modes (RISE, SHORT, LONG)
         return;

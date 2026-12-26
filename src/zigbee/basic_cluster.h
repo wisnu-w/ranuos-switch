@@ -1,6 +1,7 @@
 #ifndef _BASIC_CLUSTER_H_
 #define _BASIC_CLUSTER_H_
 
+#include "hal/tasks.h"
 #include "hal/zigbee.h"
 
 #include <stddef.h>
@@ -12,9 +13,20 @@ typedef struct {
     hal_zigbee_attribute attr_infos[14];
 } zigbee_basic_cluster;
 
+typedef struct {
+    uint16_t             identify_time;
+    hal_task_t           tick_task;
+    hal_zigbee_attribute attr_infos[2];
+} zigbee_identify_cluster;
+
 void basic_cluster_add_to_endpoint(zigbee_basic_cluster *cluster,
                                    hal_zigbee_endpoint *endpoint);
 
 void basic_cluster_callback_attr_write_trampoline(uint16_t attribute_id);
+
+void identify_cluster_add_to_endpoint(zigbee_identify_cluster *cluster,
+                                      hal_zigbee_endpoint *endpoint);
+void identify_cluster_trigger(uint16_t seconds);
+void identify_cluster_callback_attr_write_trampoline(uint16_t attribute_id);
 
 #endif

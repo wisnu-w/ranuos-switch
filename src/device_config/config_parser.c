@@ -62,7 +62,7 @@ uint8_t cover_switch_clusters_cnt = 0;
 zigbee_cover_cluster cover_clusters[3];
 uint8_t cover_clusters_cnt = 0;
 
-hal_zigbee_cluster  clusters[32];
+hal_zigbee_cluster  clusters[40];
 hal_zigbee_endpoint endpoints[10];
 
 uint16_t relay_pulse_ms = 100;
@@ -119,6 +119,12 @@ void parse_config() {
         if (entry[0] == 'P' && entry[1] == 'D') {
             // PD<N> sets the relays pulse delay in milliseconds.
             pulse_delay_ms = (uint16_t)parse_int(entry + 2);
+        } else if (entry[0] == 'P' && entry[1] == 'M') {
+            // PM enables power-loss state memory (startUpOnOff = PREVIOUS) by default.
+            for (int index = 0; index < relay_clusters_cnt; index++) {
+                relay_clusters[index].startup_mode =
+                    ZCL_START_UP_ONOFF_SET_ONOFF_TO_PREVIOUS;
+            }
         } else if (entry[0] == 'L' && entry[1] == 'P') {
             // LP<N> sets the relays latching pulse duration in milliseconds.
             relay_pulse_ms = (uint16_t)parse_int(entry + 2);
@@ -291,6 +297,12 @@ void parse_config() {
             for (int index = 0; index < switch_clusters_cnt; index++) {
                 switch_clusters[index].mode =
                     ZCL_ONOFF_CONFIGURATION_SWITCH_TYPE_MOMENTARY;
+                if (entry[1] == 'R') {
+                    switch_clusters[index].relay_mode =
+                        ZCL_ONOFF_CONFIGURATION_RELAY_MODE_RISE;
+                    switch_clusters[index].binded_mode =
+                        ZCL_ONOFF_CONFIGURATION_BINDED_MODE_RISE;
+                }
             }
         }
     }
@@ -331,6 +343,9 @@ void parse_config() {
 
     endpoints[0].clusters = cluster_ptr;
     basic_cluster_add_to_endpoint(&basic_cluster, &endpoints[0]);
+
+    static zigbee_identify_cluster identify_cluster;
+    identify_cluster_add_to_endpoint(&identify_cluster, &endpoints[0]);
 
     hal_ota_cluster_setup(&endpoints[0].clusters[endpoints[0].cluster_count]);
     endpoints[0].cluster_count++;
