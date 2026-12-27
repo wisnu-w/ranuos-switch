@@ -1,12 +1,12 @@
 [
   {
-    "fileName": "tlc_switch-1.2.3-83b34ac-forced.zigbee",
+    "fileName": "tlc_switch-1.2.4-024e171-forced.zigbee",
     "fileVersion": 4294967295,
-    "fileSize": 150834,
-    "url": "https://github.com/wisnu-w/ranuos-switch/raw/6d1d09926730df6fccc627fffc9ea99ab892c0da/bin/end_device/RANUOS_SW2_TS0012_END_DEVICE/tlc_switch-1.2.3-83b34ac-forced.zigbee",
+    "fileSize": 151026,
+    "url": "https://github.com/wisnu-w/ranuos-switch/raw/refs/heads/fix/sleep-timer-and-tc-rejoin/bin/end_device/RANUOS_SW2_TS0012_END_DEVICE/tlc_switch-1.2.4-024e171-forced.zigbee",
     "imageType": 43536,
     "manufacturerCode": 4417,
-    "sha512": "4f5b50964ced887cc17dff42c4fca4e0d1a04aef216f207f9318debf82f122ad561f11836171dbe7a81e7f88a57d1f5592e7639bad0d1ab197d7d0ad0ce2b1ee",
+    "sha512": "86af36c10f47ee0455b538654d1af44f4f6cf29e683942f65e6f8ed6180025068def9fb81310a84cc8e8ded36810bccbcb326340f85349c225ef1a04e55aae69",
     "otaHeaderString": "Telink OTA Image\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
     "manufacturerName": [
       "_TZ3000_zmlunnhy",
