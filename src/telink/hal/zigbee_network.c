@@ -28,6 +28,7 @@ static hal_network_status_change_callback_t network_status_change_callback =
     NULL;
 static bool       steeringInProgress    = 0;
 static bool       steeringBackoffActive = 0;
+static bool       parentLost            = 0;
 static hal_task_t steeringBackoffTask;
 static hal_task_t steeringWatchdogTask;
 
@@ -48,7 +49,7 @@ static void start_steering_backoff(uint32_t delay_ms) {
 
 static void steering_watchdog_cb(void *arg) {
     (void)arg;
-    if (!zb_isDeviceJoinedNwk() && steeringInProgress) {
+    if ((!zb_isDeviceJoinedNwk() || parentLost) && steeringInProgress) {
         steeringInProgress = 0;
         start_steering_backoff(2000);
     }
@@ -119,6 +120,7 @@ static void notify_about_network_status_change() {
 
 void zdo_leave_indication_callback(nlme_leave_ind_t *pLeaveInd) {
     if (!zb_isDeviceJoinedNwk()) {
+        parentLost         = 0;
         steeringInProgress = 0;
         start_steering_backoff(500);
         notify_about_network_status_change();
@@ -131,6 +133,7 @@ void zdo_leave_indication_callback(nlme_leave_ind_t *pLeaveInd) {
 void zdo_leave_confirmation_callback(nlme_leave_cnf_t *pLeaveCnf) {
     (void)pLeaveCnf;
     if (!zb_isDeviceJoinedNwk()) {
+        parentLost         = 0;
         steeringInProgress = 0;
         start_steering_backoff(500);
     }
@@ -139,6 +142,7 @@ void zdo_leave_confirmation_callback(nlme_leave_cnf_t *pLeaveCnf) {
 
 void bdb_init_callback(u8 status, u8 joinedNetwork) {
     if (status == BDB_INIT_STATUS_SUCCESS) {
+        parentLost = 0;
         if (joinedNetwork) {
             ota_queryStart(OTA_QUERY_INTERVAL);
       #ifdef ZB_ED_ROLE
@@ -151,6 +155,7 @@ void bdb_init_callback(u8 status, u8 joinedNetwork) {
         }
     } else {
         if (joinedNetwork) {
+            parentLost         = 1;
             steeringInProgress = 1;
             start_steering_watchdog(20000);
             zb_rejoinReqWithBackOff(zb_apsChannelMaskGet(), g_bdbAttrs.scanDuration);
@@ -171,6 +176,7 @@ void bdb_commissioning_callback(u8 status, void *arg) {
         zb_setPollRate(POLL_RATE);
         printf("Set poll rate to %d\r\n", POLL_RATE);
 #endif
+        parentLost = 0;
         telink_zigbee_hal_reset_steering_state();
         break;
     case BDB_COMMISSION_STA_IN_PROGRESS:
@@ -178,6 +184,9 @@ void bdb_commissioning_callback(u8 status, void *arg) {
     case BDB_COMMISSION_STA_NO_SCAN_RESPONSE:
     case BDB_COMMISSION_STA_PARENT_LOST:
     case BDB_COMMISSION_STA_REJOIN_FAILURE:
+        if (!zb_isDeviceFactoryNew()) {
+            parentLost = 1;
+        }
         telink_zigbee_hal_reset_steering_state();
         start_steering_backoff(5000);
         break;
@@ -204,7 +213,7 @@ void bdb_identify_callback(u8 endpoint, u16 srcAddr, u16 identifyTime) {
 }
 
 hal_zigbee_network_status_t hal_zigbee_get_network_status(void) {
-    if (zb_isDeviceJoinedNwk()) {
+    if (zb_isDeviceJoinedNwk() && !parentLost) {
         return HAL_ZIGBEE_NETWORK_JOINED;
     }
     if (steeringInProgress) {

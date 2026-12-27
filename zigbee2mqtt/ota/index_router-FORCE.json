@@ -1,12 +1,12 @@
 [
   {
-    "fileName": "tlc_switch-1.2.2-b82483a-forced.zigbee",
+    "fileName": "tlc_switch-1.2.3-83b34ac-forced.zigbee",
     "fileVersion": 4294967295,
-    "fileSize": 181938,
-    "url": "https://github.com/wisnu-w/ranuos-switch/raw/3cb503716256ce06ef39067e854bb2fa01fde7be/bin/router/RANUOS_SW2_TS0012/tlc_switch-1.2.2-b82483a-forced.zigbee",
+    "fileSize": 182018,
+    "url": "https://github.com/wisnu-w/ranuos-switch/raw/6d1d09926730df6fccc627fffc9ea99ab892c0da/bin/router/RANUOS_SW2_TS0012/tlc_switch-1.2.3-83b34ac-forced.zigbee",
     "imageType": 43536,
     "manufacturerCode": 4417,
-    "sha512": "7da6249daa88530fe38c2698a125a6fe90d7281ce781c8116609805720951eef08d2d1eb893e1439190678b44a71377990e6db5a8ec90d2900c6c2417ba191ff",
+    "sha512": "43b67b82b71692b7a947eafc463c703916623bb9501cb7222340427c13f0e4fdc2bb649e5e937073cc932a9d676c80d4d8c3ab70798a3ddcadded801d646d587",
     "otaHeaderString": "Telink OTA Image\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
     "manufacturerName": [
       "_TZ3000_zmlunnhy",
