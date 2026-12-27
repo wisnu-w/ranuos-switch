@@ -1,12 +1,12 @@
 [
   {
-    "fileName": "tlc_switch-1.2.1-7987576.zigbee",
-    "fileVersion": 302067713,
-    "fileSize": 181858,
-    "url": "https://github.com/wisnu-w/ranuos-switch/raw/7f382f5a1789c62a872d9318d20ef2d629757470/bin/router/RANUOS_SW2_TS0012/tlc_switch-1.2.1-7987576.zigbee",
+    "fileName": "tlc_switch-1.2.2-b82483a.zigbee",
+    "fileVersion": 302133249,
+    "fileSize": 181938,
+    "url": "https://github.com/wisnu-w/ranuos-switch/raw/refs/heads/fix/parent-loss-and-rejoin-deadlock/bin/router/RANUOS_SW2_TS0012/tlc_switch-1.2.2-b82483a.zigbee",
     "imageType": 43536,
     "manufacturerCode": 4417,
-    "sha512": "1551ea2fbf8abe86c92d53d9b0c8bae0ef4f4121b0685d9bb624de389641dc1cbfd435b2a20f94cb32d70d9a540e677e9121d1cf1900794f39e97d6da143ec69",
+    "sha512": "291697009a148f6a937d7a60e4d6e28d450a371d3fd339c50c72d7badac30acd05e5fdf56231b6d74106d84b40e05472c2eef0b1c376eac85f3bfa204ad2d7e0",
     "otaHeaderString": "Telink OTA Image\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
     "manufacturerName": [
       "_TZ3000_zmlunnhy",
@@ -16,13 +16,13 @@
     ]
   },
   {
-    "fileName": "tlc_switch-1.2.1-7987576-from_tuya.zigbee",
+    "fileName": "tlc_switch-1.2.2-b82483a-from_tuya.zigbee",
     "fileVersion": 4294967295,
-    "fileSize": 181858,
-    "url": "https://github.com/wisnu-w/ranuos-switch/raw/7f382f5a1789c62a872d9318d20ef2d629757470/bin/router/RANUOS_SW2_TS0012/tlc_switch-1.2.1-7987576-from_tuya.zigbee",
+    "fileSize": 181938,
+    "url": "https://github.com/wisnu-w/ranuos-switch/raw/refs/heads/fix/parent-loss-and-rejoin-deadlock/bin/router/RANUOS_SW2_TS0012/tlc_switch-1.2.2-b82483a-from_tuya.zigbee",
     "imageType": 54179,
     "manufacturerCode": 4417,
-    "sha512": "4d38042f62f0b69ea1ea527264c5d899398350cb22592fa1f2a21683174aa92879e7fcf64a39146597a807c338763985128e017adbfd9cf39b2e0cf19fe987b4",
+    "sha512": "4be9d8979158b68e13697e022b91c98725e4f25413a5749fb13c69908393d5f6130799f69af91340ca3771d585bda5fb887b5e48812df0b9cb7a217bc9fb3336",
     "otaHeaderString": "Telink OTA Image\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000",
     "manufacturerName": [
       "_TZ3000_zmlunnhy",
