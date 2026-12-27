@@ -62,8 +62,8 @@
 /* Rejoin Configuration */
 #define ZDO_REJOIN_TIMES                5  /* Number of rejoin attempts */
 #define ZDO_REJOIN_DURATION             6  /* Rejoin duration in seconds */
-#define ZDO_REJOIN_BACKOFF_TIME         30 /* Initial backoff time in seconds */
-#define ZDO_MAX_REJOIN_BACKOFF_TIME     90 /* Maximum backoff time in seconds */
+#define ZDO_REJOIN_BACKOFF_TIME         5  /* Initial backoff time in seconds */
+#define ZDO_MAX_REJOIN_BACKOFF_TIME     30 /* Maximum backoff time in seconds */
 #define ZDO_REJOIN_BACKOFF_ITERATION    8  /* Number of backoff iterations */
 
 /*

@@ -61,12 +61,12 @@ void app_task() {
 #endif
 
     // TODO: add jitter to avoid all devices trying to join at once
-    if (hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINED &&
-        hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINING) {
-        hal_zigbee_start_network_steering();
-    }
-    if (!boot_announce_sent &&
-        hal_zigbee_get_network_status() == HAL_ZIGBEE_NETWORK_JOINED) {
+    if (hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINED) {
+        boot_announce_sent = false;
+        if (hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINING) {
+            hal_zigbee_start_network_steering();
+        }
+    } else if (!boot_announce_sent) {
         hal_zigbee_send_announce();
         boot_announce_sent = true;
     }
