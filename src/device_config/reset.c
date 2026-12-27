@@ -23,15 +23,19 @@ void reboot_handler(void *arg) {
 }
 
 void schedule_full_reset(uint16_t delay_ms) {
+    if (reset_task.handler == NULL) {
+        hal_tasks_init(&reset_task);
+    }
     reset_task.handler = reset_all_handler;
-    hal_tasks_init(&reset_task);
     hal_tasks_schedule(&reset_task,
                        delay_ms != 0 ? delay_ms : DEFAULT_RESET_DELAY_MS);
 }
 
 void schedule_reboot(uint16_t delay_ms) {
+    if (reset_task.handler == NULL) {
+        hal_tasks_init(&reset_task);
+    }
     reset_task.handler = reboot_handler;
-    hal_tasks_init(&reset_task);
     hal_tasks_schedule(&reset_task,
                        delay_ms != 0 ? delay_ms : DEFAULT_RESET_DELAY_MS);
 }

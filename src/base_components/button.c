@@ -7,8 +7,15 @@
 
 void _btn_gpio_callback(hal_gpio_pin_t pin, void *arg);
 void _btn_update_callback(void *arg);
+static void _btn_multi_press_timeout_callback(void *arg);
 void btn_update_debounced(button_t *button, uint8_t is_pressed,
                           uint32_t changed_at);
+
+static void _btn_multi_press_timeout_callback(void *arg) {
+    button_t *button = (button_t *)arg;
+
+    button->multi_press_cnt = 0;
+}
 
 void btn_init(button_t *button) {
     // During device startup, button may be already pressed, but this should not
@@ -21,9 +28,13 @@ void btn_init(button_t *button) {
         button->long_pressed = true;
     }
     button->debounce_last_state = state;
+    button->multi_press_cnt     = 0;
     button->update_task.handler = _btn_update_callback;
     button->update_task.arg     = button;
     hal_tasks_init(&button->update_task);
+    button->multi_press_reset_task.handler = _btn_multi_press_timeout_callback;
+    button->multi_press_reset_task.arg     = button;
+    hal_tasks_init(&button->multi_press_reset_task);
     hal_gpio_callback(button->pin, _btn_gpio_callback, button);
 }
 
@@ -52,7 +63,7 @@ void _btn_update_callback(void *arg) {
         hal_tasks_schedule(&button->update_task,
                            pressed_for < button->long_press_duration_ms
                            ? button->long_press_duration_ms - pressed_for
-                           : 0);
+                           : 1);
     }
 }
 
@@ -60,12 +71,14 @@ void btn_update_debounced(button_t *button, uint8_t is_pressed,
                           uint32_t changed_at) {
     if (!button->pressed && is_pressed) {
         printf("Press detected\r\n");
+        hal_tasks_unschedule(&button->multi_press_reset_task);
         button->pressed_at_ms = changed_at;
         button->pressed       = true;
         if (button->on_press != NULL) {
             button->on_press(button->callback_param);
         }
-        if (changed_at - button->released_at_ms < button->multi_press_duration_ms) {
+        if (button->multi_press_cnt > 0 &&
+            (changed_at - button->released_at_ms < button->multi_press_duration_ms)) {
             button->multi_press_cnt += 1;
             printf("Multi press detected: %d\r\n", button->multi_press_cnt);
             if (button->on_multi_press != NULL) {
@@ -79,6 +92,10 @@ void btn_update_debounced(button_t *button, uint8_t is_pressed,
         button->released_at_ms = changed_at;
         button->pressed        = false;
         button->long_pressed   = false;
+        if (button->multi_press_cnt > 0 && button->multi_press_duration_ms > 0) {
+            hal_tasks_schedule(&button->multi_press_reset_task,
+                               button->multi_press_duration_ms);
+        }
         if (button->on_release != NULL) {
             button->on_release(button->callback_param);
         }
