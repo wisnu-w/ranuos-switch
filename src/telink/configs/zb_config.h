@@ -57,7 +57,7 @@
 
 /* Parent Link Configuration */
 #define ZDO_MAX_PARENT_THRESHOLD_RETRY \
-        5                                  /* Max retry attempts for parent link */
+        40                                 /* Max retry attempts for parent link (40*250ms=10s) */
 
 /* Rejoin Configuration */
 #define ZDO_REJOIN_TIMES                5  /* Number of rejoin attempts */
