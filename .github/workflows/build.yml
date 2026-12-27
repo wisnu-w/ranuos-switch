@@ -30,25 +30,20 @@ jobs:
     - name: Link Persistent Local Runner Cache
       run: |
         CACHE_ROOT="$HOME/.cache/ranuos-switch"
-        mkdir -p "$CACHE_ROOT"
-        if [ -d telink_tools ] && [ ! -L telink_tools ] && [ ! -d "$CACHE_ROOT/telink_tools/sdk" ]; then
-          mv telink_tools "$CACHE_ROOT/telink_tools"
-        fi
-        if [ -d .venv ] && [ ! -L .venv ] && [ ! -d "$CACHE_ROOT/.venv/bin" ]; then
-          mv .venv "$CACHE_ROOT/.venv"
-        fi
+        mkdir -p "$CACHE_ROOT/telink_tools"
         rm -rf telink_tools .venv
-        mkdir -p "$CACHE_ROOT/telink_tools" "$CACHE_ROOT/.venv"
         ln -s "$CACHE_ROOT/telink_tools" telink_tools
+        if [ ! -x "$CACHE_ROOT/.venv/bin/python" ]; then
+          rm -rf "$CACHE_ROOT/.venv"
+          python3 -m venv "$CACHE_ROOT/.venv"
+          "$CACHE_ROOT/.venv/bin/pip" install -r requirements.txt
+        fi
         ln -s "$CACHE_ROOT/.venv" .venv
 
     - name: Install Telink SDK and Python venv
       run: |
         if [ ! -d telink_tools/sdk ] || [ ! -d telink_tools/toolchain/tc32 ]; then
           make telink/tools/all
-        fi
-        if [ ! -x .venv/bin/yq ] && [ ! -x .venv/bin/python ]; then
-          make setup_venv
         fi
 
     - name: Clear out index files
