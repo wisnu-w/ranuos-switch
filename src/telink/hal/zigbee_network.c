@@ -29,6 +29,7 @@ static hal_network_status_change_callback_t network_status_change_callback =
 static bool       steeringInProgress    = 0;
 static bool       steeringBackoffActive = 0;
 static hal_task_t steeringBackoffTask;
+static hal_task_t steeringWatchdogTask;
 
 static void steering_backoff_done_cb(void *arg) {
     (void)arg;
@@ -45,11 +46,31 @@ static void start_steering_backoff(uint32_t delay_ms) {
     hal_tasks_schedule(&steeringBackoffTask, delay_ms);
 }
 
+static void steering_watchdog_cb(void *arg) {
+    (void)arg;
+    if (!zb_isDeviceJoinedNwk() && steeringInProgress) {
+        steeringInProgress = 0;
+        start_steering_backoff(2000);
+    }
+}
+
+static void start_steering_watchdog(uint32_t delay_ms) {
+    if (steeringWatchdogTask.handler == NULL) {
+        steeringWatchdogTask.handler = steering_watchdog_cb;
+        steeringWatchdogTask.arg     = NULL;
+        hal_tasks_init(&steeringWatchdogTask);
+    }
+    hal_tasks_schedule(&steeringWatchdogTask, delay_ms);
+}
+
 void telink_zigbee_hal_reset_steering_state(void) {
     steeringInProgress    = 0;
     steeringBackoffActive = 0;
     if (steeringBackoffTask.handler != NULL) {
         hal_tasks_unschedule(&steeringBackoffTask);
+    }
+    if (steeringWatchdogTask.handler != NULL) {
+        hal_tasks_unschedule(&steeringWatchdogTask);
     }
 }
 
@@ -131,6 +152,7 @@ void bdb_init_callback(u8 status, u8 joinedNetwork) {
     } else {
         if (joinedNetwork) {
             steeringInProgress = 1;
+            start_steering_watchdog(20000);
             zb_rejoinReqWithBackOff(zb_apsChannelMaskGet(), g_bdbAttrs.scanDuration);
         }
     }
@@ -156,11 +178,8 @@ void bdb_commissioning_callback(u8 status, void *arg) {
     case BDB_COMMISSION_STA_NO_SCAN_RESPONSE:
     case BDB_COMMISSION_STA_PARENT_LOST:
     case BDB_COMMISSION_STA_REJOIN_FAILURE:
-        steeringInProgress = 0;
-        start_steering_backoff(2500);
-        if (!zb_isDeviceFactoryNew()) {
-            zb_rejoinReqWithBackOff(zb_apsChannelMaskGet(), g_bdbAttrs.scanDuration);
-        }
+        telink_zigbee_hal_reset_steering_state();
+        start_steering_backoff(5000);
         break;
     case BDB_COMMISSION_STA_NOT_AA_CAPABLE:
     case BDB_COMMISSION_STA_NO_NETWORK:
@@ -171,7 +190,7 @@ void bdb_commissioning_callback(u8 status, void *arg) {
     case BDB_COMMISSION_STA_BINDING_TABLE_FULL:
     case BDB_COMMISSION_STA_NOT_PERMITTED:
     default:
-        steeringInProgress = 0;
+        telink_zigbee_hal_reset_steering_state();
         start_steering_backoff(2000);
         break;
     }
@@ -217,6 +236,7 @@ void hal_zigbee_start_network_steering(void) {
     if (!zb_isDeviceFactoryNew()) {
         printf("Starting network rejoin\r\n");
         steeringInProgress = 1;
+        start_steering_watchdog(20000);
         zb_rejoinReqWithBackOff(zb_apsChannelMaskGet(), g_bdbAttrs.scanDuration);
         return;
     }
@@ -226,6 +246,7 @@ void hal_zigbee_start_network_steering(void) {
     u8 res = bdb_networkSteerStart();
     if (res == 0) {
         steeringInProgress = 1;
+        start_steering_watchdog(20000);
     } else {
         printf("Failed to start network steering, status: %d\r\n", res);
         steeringInProgress = 0;
