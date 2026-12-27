@@ -165,3 +165,19 @@ def test_announces_after_join() -> None:
         device.set_network(HAL_ZIGBEE_NETWORK_JOINED)
 
         device.wait_for_announce()
+
+
+def test_spaced_presses_never_trigger_multipress_reset() -> None:
+    """Normal wall-switch presses spaced >800ms apart must never accumulate into a factory reset."""
+    with StubProc(device_config="A;B;SA0u;RB1;", freeze_time=True) as proc:
+        device = Device(proc)
+        assert device.status()["joined"] == str(HAL_ZIGBEE_NETWORK_JOINED)
+
+        for i in range(1, 25):
+            device.press_button("A0")
+            device.step_time(60)
+            device.release_button("A0")
+            device.step_time(1200)  # > 800ms multi_press_duration_ms
+            assert device.status()["joined"] == str(HAL_ZIGBEE_NETWORK_JOINED), (
+                f"Spaced press #{i} unexpectedly triggered factory reset"
+            )

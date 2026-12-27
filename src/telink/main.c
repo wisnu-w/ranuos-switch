@@ -5,6 +5,7 @@
 #include "tl_common.h"
 #include "zb_common.h"
 #include "zcl_include.h"
+#include "bdb.h"
 #pragma pack(pop)
 
 #include "telink_size_t_hack.h"
@@ -88,7 +89,7 @@ int real_main(startup_state_e state) {
         drv_wd_clear();
 
 #if PM_ENABLE
-        if (!tl_stackBusy() && zb_isTaskDone()) {
+        if (!tl_stackBusy() && zb_isTaskDone() && bdb_isIdle()) {
             telink_gpio_hal_setup_wake_ups();
             // Only use deep retention for battery devices,
             // as it messes with GPIO output state, and relays cannot be
@@ -100,13 +101,21 @@ int real_main(startup_state_e state) {
                 // as it was configured to use pulls for retention
                 telink_gpio_reinit_after_deep_retention();
             } else {
+                // Mark newly posted ev_timers as running before suspend so
+                // drv_pm_wakeupTimeUpdate() deducts sleepDuration accurately.
+                ev_timer_process();
                 ev_timer_event_t *timerEvt = ev_timer_nearestGet();
                 u32 sleepDuration          = 1000;
                 if (timerEvt) {
                     sleepDuration = timerEvt->timeout < 1000 ? timerEvt->timeout : 1000;
                 }
-                drv_pm_sleep(PM_SLEEP_MODE_SUSPEND,
-                             PM_WAKEUP_SRC_PAD | PM_WAKEUP_SRC_TIMER, sleepDuration);
+                if (sleepDuration > 0) {
+                    (void)hal_millis();
+                    u32 pre_sleep_32k = pm_get_32k_tick();
+                    drv_pm_sleep(PM_SLEEP_MODE_SUSPEND,
+                                 PM_WAKEUP_SRC_PAD | PM_WAKEUP_SRC_TIMER, sleepDuration);
+                    telink_timer_add_32k_ticks(pm_get_32k_tick() - pre_sleep_32k);
+                }
             }
         }
 #endif

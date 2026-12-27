@@ -23,6 +23,7 @@ typedef struct {
 
     // Tasks
     hal_task_t           check_in_task;
+    hal_task_t           fast_poll_task;
 
     // ZCL attribute table
     hal_zigbee_attribute attr_infos[5]; // 4 mandatory + cluster_revision

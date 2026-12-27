@@ -74,18 +74,36 @@ static void poll_control_load_from_nv(zigbee_poll_control_cluster *cluster) {
 
 // Fast poll mode management
 
+static void exit_fast_poll(zigbee_poll_control_cluster *cluster);
+
+static void fast_poll_timeout_handler(void *arg) {
+    zigbee_poll_control_cluster *cluster = (zigbee_poll_control_cluster *)arg;
+
+    if (cluster != NULL && cluster->in_fast_poll) {
+        printf("Poll control: fast poll timer expired, switching to long poll\r\n");
+        exit_fast_poll(cluster);
+    }
+}
+
 static void enter_fast_poll(zigbee_poll_control_cluster *cluster,
                             uint16_t timeout_qs) {
     if (timeout_qs == 0) {
         timeout_qs = cluster->fast_poll_timeout;
     }
+    uint32_t timeout_ms = QS_TO_MS(timeout_qs);
     cluster->in_fast_poll     = true;
-    cluster->fast_poll_end_ms = hal_millis() + QS_TO_MS(timeout_qs);
+    cluster->fast_poll_end_ms = hal_millis() + timeout_ms;
+    if (cluster->fast_poll_task.handler != NULL) {
+        hal_tasks_schedule(&cluster->fast_poll_task, timeout_ms);
+    }
     hal_zigbee_set_poll_rate_ms(QS_TO_MS(cluster->short_poll_interval));
 }
 
 static void exit_fast_poll(zigbee_poll_control_cluster *cluster) {
     cluster->in_fast_poll = false;
+    if (cluster->fast_poll_task.handler != NULL) {
+        hal_tasks_unschedule(&cluster->fast_poll_task);
+    }
     hal_zigbee_set_poll_rate_ms(QS_TO_MS(cluster->long_poll_interval));
 }
 
@@ -304,6 +322,11 @@ void poll_control_cluster_add_to_endpoint(zigbee_poll_control_cluster *cluster,
     // Register ZCL activity callback
     hal_zigbee_register_on_zcl_activity_callback(on_zcl_activity);
 
+    // Initialize fast-poll timeout task before entering initial fast poll
+    cluster->fast_poll_task.handler = (task_handler_t)fast_poll_timeout_handler;
+    cluster->fast_poll_task.arg     = cluster;
+    hal_tasks_init(&cluster->fast_poll_task);
+
     // Start on short poll
     hal_zigbee_set_poll_rate_ms(QS_TO_MS(cluster->short_poll_interval));
     // Mark as in fast poll so we transition to long poll after timeout
@@ -328,6 +351,11 @@ void poll_control_cluster_update(void) {
         (int32_t)(hal_millis() - cluster->fast_poll_end_ms) >= 0) {
         printf("Poll control: fast poll timeout, switching to long poll\r\n");
         exit_fast_poll(cluster);
+    }
+
+    // Do not clobber stack REJOIN_POLL_RATE while unjoined or rejoining
+    if (hal_zigbee_get_network_status() != HAL_ZIGBEE_NETWORK_JOINED) {
+        return;
     }
 
     // Ensure poll rate is correct, just in case

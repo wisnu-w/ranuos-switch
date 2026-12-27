@@ -22,6 +22,7 @@ void bdb_identify_callback(u8 endpoint, u16 srcAddr, u16 identifyTime);
 
 void zdo_leave_indication_callback(nlme_leave_ind_t *pLeaveInd);
 void zdo_leave_confirmation_callback(nlme_leave_cnf_t *pLeaveCnf);
+void zdo_nwk_status_ind_callback(zdo_nwk_status_ind_t *pNwkStatusInd);
 
 // Network status tracking
 static hal_network_status_change_callback_t network_status_change_callback =
@@ -29,6 +30,8 @@ static hal_network_status_change_callback_t network_status_change_callback =
 static bool       steeringInProgress    = 0;
 static bool       steeringBackoffActive = 0;
 static bool       parentLost            = 0;
+static bool       rejoinSecMode         = REJOIN_SECURITY;
+static uint8_t    rejoinAttemptCount    = 0;
 static hal_task_t steeringBackoffTask;
 static hal_task_t steeringWatchdogTask;
 
@@ -87,6 +90,7 @@ zdo_appIndCb_t zdo_callbacks = {
     NULL,                            // nlme sync cnf cb
     NULL,                            // tc join ind cb
     NULL,                            // tc detects that the frame counter is near limit
+    zdo_nwk_status_ind_callback,     // nwk status ind cb
 };
 
 // Telink BDB storage
@@ -118,9 +122,41 @@ static void notify_about_network_status_change() {
     }
 }
 
+static void start_direct_rejoin(bool security_mode, bool all_channels) {
+    u32 mask = zb_apsChannelMaskGet();
+
+    if (mask == 0 || all_channels) {
+        mask = BDBC_TL_PRIMARY_CHANNEL_SET | BDBC_TL_SECONDARY_CHANNEL_SET;
+    }
+    zb_rejoinSecModeSet(security_mode);
+    u8 st = zb_rejoinReq(mask, g_bdbAttrs.scanDuration);
+    if (st == RET_OK) {
+        steeringInProgress = 1;
+        start_steering_watchdog(15000);
+    } else {
+        steeringInProgress = 0;
+        start_steering_backoff(3000);
+    }
+}
+
+void zdo_nwk_status_ind_callback(zdo_nwk_status_ind_t *pNwkStatusInd) {
+    if (pNwkStatusInd == NULL) {
+        return;
+    }
+    if (pNwkStatusInd->status == NWK_COMMAND_STATUS_BAD_KEY_SEQUENCE_NUMBER &&
+        !zb_isDeviceFactoryNew()) {
+        parentLost = 1;
+        telink_zigbee_hal_reset_steering_state();
+        start_direct_rejoin(REJOIN_INSECURITY, false);
+        notify_about_network_status_change();
+    }
+}
+
 void zdo_leave_indication_callback(nlme_leave_ind_t *pLeaveInd) {
     if (!zb_isDeviceJoinedNwk()) {
         parentLost         = 0;
+        rejoinAttemptCount = 0;
+        rejoinSecMode      = REJOIN_SECURITY;
         steeringInProgress = 0;
         start_steering_backoff(500);
         notify_about_network_status_change();
@@ -134,6 +170,8 @@ void zdo_leave_confirmation_callback(nlme_leave_cnf_t *pLeaveCnf) {
     (void)pLeaveCnf;
     if (!zb_isDeviceJoinedNwk()) {
         parentLost         = 0;
+        rejoinAttemptCount = 0;
+        rejoinSecMode      = REJOIN_SECURITY;
         steeringInProgress = 0;
         start_steering_backoff(500);
     }
@@ -142,7 +180,9 @@ void zdo_leave_confirmation_callback(nlme_leave_cnf_t *pLeaveCnf) {
 
 void bdb_init_callback(u8 status, u8 joinedNetwork) {
     if (status == BDB_INIT_STATUS_SUCCESS) {
-        parentLost = 0;
+        parentLost         = 0;
+        rejoinAttemptCount = 0;
+        rejoinSecMode      = REJOIN_SECURITY;
         if (joinedNetwork) {
             ota_queryStart(OTA_QUERY_INTERVAL);
       #ifdef ZB_ED_ROLE
@@ -155,10 +195,9 @@ void bdb_init_callback(u8 status, u8 joinedNetwork) {
         }
     } else {
         if (joinedNetwork) {
-            parentLost         = 1;
-            steeringInProgress = 1;
-            start_steering_watchdog(20000);
-            zb_rejoinReqWithBackOff(zb_apsChannelMaskGet(), g_bdbAttrs.scanDuration);
+            parentLost    = 1;
+            rejoinSecMode = REJOIN_SECURITY;
+            start_direct_rejoin(REJOIN_SECURITY, false);
         }
     }
     notify_about_network_status_change();
@@ -176,13 +215,24 @@ void bdb_commissioning_callback(u8 status, void *arg) {
         zb_setPollRate(POLL_RATE);
         printf("Set poll rate to %d\r\n", POLL_RATE);
 #endif
-        parentLost = 0;
+        parentLost         = 0;
+        rejoinAttemptCount = 0;
+        rejoinSecMode      = REJOIN_SECURITY;
         telink_zigbee_hal_reset_steering_state();
         break;
     case BDB_COMMISSION_STA_IN_PROGRESS:
         break;
-    case BDB_COMMISSION_STA_NO_SCAN_RESPONSE:
     case BDB_COMMISSION_STA_PARENT_LOST:
+        if (!zb_isDeviceFactoryNew()) {
+            parentLost = 1;
+            telink_zigbee_hal_reset_steering_state();
+            // Follow Telink sampleSwitch: attempt immediate secure rejoin first;
+            // if parent is still down, REJOIN_FAILURE backs off cleanly.
+            rejoinSecMode = REJOIN_INSECURITY;
+            start_direct_rejoin(REJOIN_SECURITY, false);
+        }
+        break;
+    case BDB_COMMISSION_STA_NO_SCAN_RESPONSE:
     case BDB_COMMISSION_STA_REJOIN_FAILURE:
         if (!zb_isDeviceFactoryNew()) {
             parentLost = 1;
@@ -199,8 +249,11 @@ void bdb_commissioning_callback(u8 status, void *arg) {
     case BDB_COMMISSION_STA_BINDING_TABLE_FULL:
     case BDB_COMMISSION_STA_NOT_PERMITTED:
     default:
+        if (!zb_isDeviceFactoryNew()) {
+            parentLost = 1;
+        }
         telink_zigbee_hal_reset_steering_state();
-        start_steering_backoff(2000);
+        start_steering_backoff(zb_isDeviceFactoryNew() ? 2000 : 5000);
         break;
     }
     notify_about_network_status_change();
@@ -243,10 +296,14 @@ void hal_zigbee_start_network_steering(void) {
         return;
     }
     if (!zb_isDeviceFactoryNew()) {
-        printf("Starting network rejoin\r\n");
-        steeringInProgress = 1;
-        start_steering_watchdog(20000);
-        zb_rejoinReqWithBackOff(zb_apsChannelMaskGet(), g_bdbAttrs.scanDuration);
+        printf("Starting network rejoin (sec=%d, attempt=%d)\r\n",
+               rejoinSecMode, rejoinAttemptCount);
+        bool mode         = rejoinSecMode;
+        bool all_channels = ((rejoinAttemptCount & 0x03) == 0x03);
+        rejoinSecMode = (rejoinSecMode == REJOIN_SECURITY) ? REJOIN_INSECURITY
+                                                           : REJOIN_SECURITY;
+        rejoinAttemptCount++;
+        start_direct_rejoin(mode, all_channels);
         return;
     }
     printf("Starting network steering\r\n");

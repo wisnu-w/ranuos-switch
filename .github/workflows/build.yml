@@ -27,21 +27,24 @@ jobs:
           sudo apt-get install -y make python3 python3-venv yq unzip wget
         fi
 
-    - name: Cache Telink Tools
-      uses: actions/cache@v4
-      with:
-        path: telink_tools
-        key: telink-tools-v3.7.2.0
-
-    - name: Cache Python Virtual Environment
-      uses: actions/cache@v4
-      with:
-        path: .venv
-        key: python-venv-${{ hashFiles('requirements.txt') }}
+    - name: Link Persistent Local Runner Cache
+      run: |
+        CACHE_ROOT="$HOME/.cache/ranuos-switch"
+        mkdir -p "$CACHE_ROOT/telink_tools"
+        rm -rf telink_tools .venv
+        ln -s "$CACHE_ROOT/telink_tools" telink_tools
+        if [ ! -x "$CACHE_ROOT/.venv/bin/python" ]; then
+          rm -rf "$CACHE_ROOT/.venv"
+          python3 -m venv "$CACHE_ROOT/.venv"
+          "$CACHE_ROOT/.venv/bin/pip" install -r requirements.txt
+        fi
+        ln -s "$CACHE_ROOT/.venv" .venv
 
     - name: Install Telink SDK and Python venv
       run: |
-        make telink/tools/all setup_venv
+        if [ ! -d telink_tools/sdk ] || [ ! -d telink_tools/toolchain/tc32 ]; then
+          make telink/tools/all
+        fi
 
     - name: Clear out index files
       run: |
